@@ -47,7 +47,7 @@ function csv(rows){
 function parseReply(raw,meal){
  const j=JSON.parse(raw.slice(raw.indexOf('{'),raw.lastIndexOf('}')+1))
  const list=v=>Array.isArray(v)?v.filter(x=>typeof x==='string'&&x.trim()).slice(0,40).map(x=>x.trim().slice(0,250)):[]
- if(meal&&Array.isArray(j.foods))return {items:list(j.foods),questions:list(j.questions).slice(0,5),...(typeof j.dish==='string'?{dish:j.dish.trim().slice(0,120)}:{})}
+ if(meal&&Array.isArray(j.foods))return {items:list(j.foods),questions:list(j.questions).slice(0,5),...(Array.isArray(j.aliases)?{aliases:list(j.aliases).slice(0,3)}:{}),...(typeof j.dish==='string'?{dish:j.dish.trim().slice(0,120)}:{})}
  if(!meal&&typeof j.reason==='string'&&typeof j.food==='string')return {name:j.food.slice(0,100),note:j.reason.slice(0,1800)}
  throw Error()
 }

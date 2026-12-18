@@ -3,11 +3,31 @@ function norm(t){
  return String(t||'').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/ß/g,'ss').replace(/[^a-z0-9]+/g,' ').trim()
 }
 const signature=items=>items.map(norm).filter(Boolean).sort().join('|')
+function matchRecipe(recipes,result){
+ const dish=norm(result.dish)
+ const aliases=(result.aliases||[]).map(norm).filter(Boolean)
+ const foods=result.items.map(norm)
+ let best,score=0
+ for(const recipe of recipes){
+  if(recipe.manualOnly)continue
+  const name=norm(recipe.name)
+  if(!name)continue
+  let rank=0
+  if(dish===name)rank=5
+  else if(aliases.includes(name))rank=4
+  else if(name.length>=4&&(' '+dish+' ').includes(' '+name+' '))rank=3
+  else if((!dish||foods.length===1)&&foods.includes(name))rank=2
+  else if(foods.length>=3&&signature(recipe.items)===signature(result.items))rank=1
+  if(rank>score){best=recipe;score=rank}
+  else if(rank===score)best=undefined
+ }
+ return best
+}
 function suggest(db,result){
  const dish=norm(result.dish)
  const match=signature(result.items)
- const recipe=db.recipes.find(r=>r.auto&&norm(r.name)&&(norm(r.name)===dish||result.items.some(t=>norm(t)===norm(r.name))))
- if(recipe)return {dish:recipe.name,items:recipe.items,hint:'Aus Rezept „'+recipe.name+'“'}
+ const recipe=matchRecipe(db.recipes,result)
+ if(recipe)return {dish:recipe.name,items:[...recipe.items],recipeId:recipe.id}
  if(db.learn===false)return
  const counts=new Map()
  let total=0
@@ -43,16 +63,18 @@ function validateJournal(data){
   if(r.photo!==undefined&&(typeof r.photo!=='string'||!/^[a-f0-9-]{36}$/.test(r.photo)))throw Error()
   if(r.extracted!==undefined&&(!strings(r.extracted)||!Array.isArray(r.qa)))throw Error()
   if(r.firstItems!==undefined&&!strings(r.firstItems)||r.firstDish!==undefined&&typeof r.firstDish!=='string')throw Error()
+  if(r.recipeId!==undefined&&typeof r.recipeId!=='string')throw Error()
+  if(r.manualRecipe!==undefined&&typeof r.manualRecipe!=='boolean')throw Error()
   if(r.qa!==undefined&&(!Array.isArray(r.qa)||!r.qa.every(x=>typeof x.q==='string'&&typeof x.a==='string')))throw Error()
   for(const field of ['dish','detected','note','source','hint','name'])if(r[field]!==undefined&&typeof r[field]!=='string')throw Error()
  }
  for(const r of data.recipes){
   id(r)
-  if(typeof r.name!=='string'||!strings(r.items)||typeof r.auto!=='boolean')throw Error()
+  if(typeof r.name!=='string'||!strings(r.items)||typeof r.auto!=='boolean'||(r.manualOnly!==undefined&&typeof r.manualOnly!=='boolean'))throw Error()
  }
 }
 function incomplete(rows,symptoms){
  return rows.filter(r=>r.type==='m'&&!r.complete&&r.items.length<2&&symptoms.some(s=>s.time>=r.time&&s.time-r.time<=86400000))
 }
-if(typeof module!=='undefined')module.exports={suggest,validateJournal,incomplete}
+if(typeof module!=='undefined')module.exports={matchRecipe,suggest,validateJournal,incomplete}
 

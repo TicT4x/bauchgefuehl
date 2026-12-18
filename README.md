@@ -20,7 +20,11 @@ Die App prüft beim Start das neueste reguläre Release über die GitHub-API. Da
 
 ## Rezepte und persönliche Vorschläge
 
-„Rezepte“ verwaltet Namen und Zutaten. Alternativ eine Mahlzeit als Rezept speichern. Über „Rezept verwenden“ eine Kopie der Zutaten auswählen. Änderungen am Rezept ändern keine alten Einträge. Optional für einzelne Rezepte die automatische Übernahme bei passendem Gerichtsnamen aktivieren.
+Unter „Rezepte“ oder aus einer Mahlzeit heraus ein Rezept anlegen. Über das Auswahlfeld „Rezept“ lassen sich Gericht und Zutaten direkt in die Mahlzeit übernehmen. Änderungen der übernommenen Zutaten gelten nur für diesen Eintrag. „Ohne Rezept“ löst die Verknüpfung und behält die Zutaten bei.
+
+Bei der Fotoanalyse gleicht die App den erkannten Gerichtsnamen, alternative Bezeichnungen und Zutaten lokal mit den Rezepten ab. Die Rezeptdatenbank wird dafür nicht an den KI-Anbieter übertragen. Bereits ausgewählte Zutaten sind Teil der Fotoanfrage. Bei Gleichstand wird kein Rezept automatisch ausgewählt. Ab 0.3.3 sind auch bestehende Rezepte standardmäßig für den Abgleich aktiviert. Die Option lässt sich pro Rezept abschalten.
+
+Eine manuelle Rezeptwahl hat Vorrang vor der automatischen Fotozuordnung. „Refine“ schreibt Korrekturen direkt in die Mahlzeit, ohne die ursprüngliche Rezeptvorlage zu ändern.
 
 Die App vergleicht den erkannten Gerichtsnamen und die erkannte Zutatenliste lokal mit früheren Mahlzeiten. Bei mindestens zwei gleichen gespeicherten Varianten und mehr als 50 Prozent der passenden Einträge schlägt sie die häufigste Zutatenliste vor. Das ist keine visuelle Ähnlichkeitssuche. Automatisch zugeordnete Rezepte haben Vorrang. Den Abgleich mit der Historie kannst du in den Einstellungen deaktivieren.
 

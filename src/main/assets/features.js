@@ -17,7 +17,7 @@ function closeModal(yes){
  callback(yes)
 }
 function fingerprint(){
- return JSON.stringify([draft.local,draft.note,draft.name||'',draft.level,draft.duration,draft.photo,draft.items,draft.dish||'',draft.extracted,draft.qa,draft.detected,!!draft.complete])
+ return JSON.stringify([draft.local,draft.note,draft.name||'',draft.level,draft.duration,draft.photo,draft.items,draft.dish||'',draft.extracted,draft.qa,draft.detected,draft.recipeId,!!draft.complete])
 }
 function calendar(offset=0){
  if(page!=='month')month=new Date(day.slice(0,7)+'-01T12:00')
@@ -38,10 +38,10 @@ function recipes(){
  page='recipes'
  show(`<h1>Rezepte</h1><p>Hinterlege deine Zutaten einmal und übernimm sie bei Bedarf in eine Mahlzeit.</p>
  ${btn('makeRecipe',icon('add')+' Neues Rezept','primary')}
- ${db.recipes.map(r=>btn('recipe:'+r.id,`<span class="badge">${icon('m')}</span><span class="grow"><b>${esc(r.name)}</b><small>${esc(r.items.join(', '))}</small>${r.auto?'<small>Automatisch verwenden</small>':''}</span>${icon('next')}`,'entry')).join('')}`,true)
+ ${db.recipes.map(r=>btn('recipe:'+r.id,`<span class="badge">${icon('m')}</span><span class="grow"><b>${esc(r.name)}</b><small>${esc(r.items.join(', '))}</small>${!r.manualOnly?'<small>Automatisch verwenden</small>':''}</span>${icon('next')}`,'entry')).join('')}`,true)
 }
 function recipeFields(){
- return {name:$('#recipeName').value.trim(),items:foods($('#ingredients').value),auto:$('#auto').checked}
+ return {name:$('#recipeName').value.trim(),items:foods($('#ingredients').value),auto:$('#auto').checked,manualOnly:!$('#auto').checked}
 }
 function recipeEditor(r,fromMeal=false){
  if(fromMeal)capture()
@@ -50,8 +50,8 @@ function recipeEditor(r,fromMeal=false){
  show(header('Rezepte')+`<h1>${r?'Rezept bearbeiten':'Neues Rezept'}</h1>
  <label>Rezeptname<input id="recipeName" value="${esc(r?.name||(fromMeal?draft.dish:''))}" placeholder="z. B. Lasagne"></label>
  <label>Zutaten<textarea id="ingredients" placeholder="Durch Kommas trennen">${esc((r?.items||(fromMeal?draft.items:[])).join(', '))}</textarea></label>
- <label class="row"><input type="checkbox" id="auto" ${r?.auto?'checked':''}>Bei passender Fotoerkennung automatisch verwenden</label>
- <p>Bei gleichem Gericht werden diese Zutaten vorgeschlagen. Gespeicherte Mahlzeiten bleiben unverändert.</p>
+ <label class="row"><input type="checkbox" id="auto" ${!r?.manualOnly?'checked':''}>Bei passender Fotoerkennung automatisch verwenden</label>
+ <p>Bei eindeutiger Zuordnung übernimmt die App diese Zutaten. Gespeicherte Mahlzeiten bleiben unverändert.</p>
  ${btn('storeRecipe','Rezept speichern','primary')}${r?btn('dropRecipe','Rezept löschen','danger'):''}`)
  recipeInitial=JSON.stringify(recipeFields())
 }
@@ -72,10 +72,12 @@ function saveRecipe(drop=false){
  toast(drop?'Rezept gelöscht':'Rezept gespeichert')
 }
 function applyRecipe(r){
+ draft.recipeId=r.id
+ draft.manualRecipe=true
  draft.dish=r.name
  draft.items=[...r.items]
  draft.raw=draft.items.join(', ')
- draft.hint='Aus Rezept „'+r.name+'“'
+ delete draft.hint
 }
 function backupForm(restore){
  restoring=restore
@@ -131,15 +133,6 @@ function specialAction(a,v){
   case 'fromMeal':recipeEditor(null,true);break
   case 'storeRecipe':saveRecipe();break
   case 'dropRecipe':modal('Rezept löschen?','Deine bisherigen Mahlzeiten bleiben erhalten.','Löschen',yes=>{if(yes)saveRecipe(true)},true);break
-  case 'useRecipe':{
-   capture()
-   const r=db.recipes.find(x=>x.id===v)
-   const apply=()=>{applyRecipe(r);form()}
-   if(draft.items.length)modal('Zutaten übernehmen?','Die aktuelle Zutatenliste wird durch das Rezept ersetzt.','Übernehmen',yes=>{if(yes)apply()})
-   else apply()
-   break
-  }
-  case 'original':capture();draft.items=[...draft.extracted];draft.raw=draft.items.join(', ');draft.dish=draft.detected||'';delete draft.hint;form();break
   case 'backup':backupForm(false);break
   case 'restore':backupForm(true);break
   case 'archive':startArchive();break
@@ -209,5 +202,33 @@ function handleUpdate(type,data){
    if(yes)Device.releaseNotes()
   })
  }else toast(data)
+}
+function recipeMenu(d){
+ const list=[...db.recipes].sort((a,b)=>a.name.localeCompare(b.name,'de'))
+ if(!list.length)return ''
+ return `<label>Rezept<select id="mealRecipe"><option value="">Ohne Rezept</option>${list.map(r=>`<option value="${esc(r.id)}" ${r.id===d.recipeId?'selected':''}>${esc(r.name)}</option>`).join('')}</select></label>`
+}
+function chooseRecipe(id){
+ capture()
+ const selected=db.recipes.find(r=>r.id===id)
+ if(!selected){
+  delete draft.recipeId
+  delete draft.manualRecipe
+  delete draft.hint
+  toast('Zuordnung entfernt. Zutaten bleiben erhalten.')
+  return
+ }
+ const apply=()=>{
+  applyRecipe(selected)
+  $('#dish').value=draft.dish
+  $('#items').value=draft.raw
+  $('.suggestion')?.remove()
+  $('#mealRecipe').value=selected.id
+ }
+ if(!draft.items.length||signature(draft.items)===signature(selected.items))return apply()
+ modal('Zutaten ersetzen?', 'Die Zutaten dieser Mahlzeit durch „'+selected.name+'“ ersetzen?','Übernehmen',yes=>{
+  if(yes)apply()
+  else $('#mealRecipe').value=draft.recipeId||''
+ })
 }
 

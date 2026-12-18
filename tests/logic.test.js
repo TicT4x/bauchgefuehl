@@ -31,7 +31,24 @@ test('Simulierte KI-Antworten und ungültige Daten',()=>{
  assert.deepEqual(parseReply('{"food":"Ei","reason":"2 Treffer"}',false),{name:'Ei',note:'2 Treffer'})
  assert.throws(()=>parseReply('Fehler',true))
 })
-const {suggest,incomplete,validateJournal}=require('../src/main/assets/smart.js')
+const {matchRecipe,suggest,incomplete,validateJournal}=require('../src/main/assets/smart.js')
+test('Fotos finden vorhandene Rezepte über Gericht und Synonyme',()=>{
+ const r={id:'a',name:'Lasagne',items:['Rind','Tomate','Nudelplatten'],auto:false}
+ const result=parseReply('{"dish":"Lasagna","aliases":["Lasagne"],"foods":["Nudeln"]}',true)
+ assert.equal(matchRecipe([r],result),r)
+ assert.equal(matchRecipe([r],{dish:'Hausgemachte Lasagne',items:[]}),r)
+ assert.equal(matchRecipe([{...r,manualOnly:true}],result),undefined)
+ const chosen=suggest({recipes:[r],rows:[]},result)
+ assert.equal(chosen.recipeId,r.id)
+ chosen.items.push('Zwiebel')
+ assert.equal(r.items.length,3)
+})
+test('Keine willkürliche Rezeptwahl bei Gleichstand oder einzelner Beilage',()=>{
+ const recipes=['Waffeln','Kirschen'].map(name=>({name,items:[name]}))
+ assert.equal(matchRecipe(recipes,{dish:'Waffeln mit Kirschen',items:[]}),undefined)
+ assert.equal(matchRecipe(recipes,{dish:'Müsli',items:['Kirschen','Hafer']}),undefined)
+ assert.equal(matchRecipe(recipes,{dish:'Waffeln',items:['Kirschen']}),recipes[0])
+})
 test('Korrekturen lokal lernen, Gleichstand und Rezeptvorrang',()=>{
  const a={type:'m',detected:'Pfannkuchen',dish:'Waffeln',items:['Hafermilch','Himbeeren']}
  const b={...a,items:['Ei','Mehl']}

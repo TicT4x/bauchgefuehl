@@ -38,6 +38,7 @@ function commit(patch){
  return true
 }
 function show(content,tabs=false){
+ main.classList.toggle('with-tabs',tabs)
  main.innerHTML=content
  nav.innerHTML=tabs?[['home','book','Tagebuch'],['recipes','m','Rezepte'],['stats','chart','Muster'],['config','settings','Einstellungen']].map(([a,i,t])=>btn(a,icon(i)+t,page===a?'active':'')).join(''):''
  window.scrollTo(0,0)
@@ -99,10 +100,9 @@ function form(){
  if(m){
   body=`${d.photo?photo(d.photo):''}<div class="row">${btn('camera',icon('photo')+' Kamera','primary')}${btn('pick',d.photo?'Foto ersetzen':'Galerie','soft')}</div>
   ${d.photo?btn('analyze',icon('h')+' Foto mit '+names[db.p]+' analysieren','primary')+'<small>Sendet Foto, Gericht, Zutaten, Antworten und Kommentar direkt an '+names[db.p]+'. Kosten möglich.</small>'+btn('remove','Foto entfernen'):''}
-  ${d.extracted?`<div class="card"><small>Erkannt mit ${esc(d.source)}</small><b>${esc(d.detected||'')}</b><p>${esc(d.extracted.join(', ')||'Nichts eindeutig erkannt')}</p>${btn('original','KI-Liste übernehmen','chip')}
-  ${d.photo?btn('refine','Refine · Details ergänzen','soft'):''}</div>`:''}
-  ${d.hint?'<p class="suggestion">'+esc(d.hint)+'</p>':''}
-  ${db.recipes.length?`<details><summary>Rezept verwenden</summary>${db.recipes.map(r=>btn('useRecipe:'+r.id,esc(r.name),'chip')).join('')}</details>`:''}
+  ${d.photo&&d.extracted?btn('refine','Refine · Details ergänzen','soft'):''}
+  ${recipeMenu(d)}
+  ${d.hint?.startsWith('Deine übliche Variante')?'<p class="suggestion">'+esc(d.hint)+'</p>':''}
   <label>Gericht (optional)<input id="dish" value="${esc(d.dish)}" placeholder="z. B. Raclette"></label>
   <label>Lebensmittel<textarea id="items" placeholder="z. B. Käse, Kartoffeln, Paprika">${esc(d.raw)}</textarea></label><small>Mit Komma trennen. Ein Gericht allein reicht für den ersten Eintrag.</small>
   <label class="row"><input type="checkbox" id="complete" ${d.complete?'checked':''}>Zutaten vollständig</label>
@@ -163,7 +163,7 @@ function settings(){
  ${btn('connect','Einstellungen speichern','primary')}${has?btn('forget','Schlüssel löschen','danger'):''}
  <h2>Updates</h2><p>Beim Start prüft die App GitHub auf neue Versionen. Tagebuchdaten werden dabei nicht übertragen.</p>${btn('updates','Nach Updates suchen','soft')}
  <h2>Privatsphäre</h2><p>Einträge, Fotokopien und Schlüssel liegen verschlüsselt auf diesem Gerät. Nur nach deiner Freigabe übermittelt die App ausgewählte Inhalte direkt an den Anbieter. Es gibt keine automatische Cloud-Sicherung. Beim Löschen der App gehen die lokalen Daten verloren.</p>
- <h2>Über Bauchgefühl</h2><p>Version 0.3.2 · Beobachtungen helfen dir beim Gespräch mit medizinischem Fachpersonal. Die App stellt keine Diagnose.</p>`,!returnTo)
+ <h2>Über Bauchgefühl</h2><p>Version 0.3.3 · Beobachtungen helfen dir beim Gespräch mit medizinischem Fachpersonal. Die App stellt keine Diagnose.</p>`,!returnTo)
  if(has)refreshModels()
 }
 function preview(meal,refining=false){
@@ -173,7 +173,7 @@ function preview(meal,refining=false){
   if(!draft.photo)return
   photoId=draft.photo
   payload={gericht:draft.dish,lebensmittel:draft.items,kommentar:draft.note,antworten:draft.qa||[]}
-  instruction='Erkenne Lebensmittel im Foto. Beachte Korrekturen und Antworten. Erfinde keine unsichtbaren Zutaten, frage gezielt nach Unsicherheiten. JSON {"dish":"Gericht oder leer","foods":["Zutat"],"questions":["Rückfrage"]}. Nutze leere Listen wenn passend.'
+  instruction='Erkenne Lebensmittel im Foto. Beachte Korrekturen und Antworten. Erfinde keine unsichtbaren Zutaten, frage gezielt nach Unsicherheiten. Gib bis zu drei gebräuchliche, gleichbedeutende Namen desselben Gerichts an. Keine Alternativgerichte. JSON {"dish":"Gericht oder leer","aliases":[],"foods":["Zutat"],"questions":["Rückfrage"]}. Nutze leere Listen wenn passend.'
   if(refining)instruction+=' Korrigiere das Gericht und die vollständige Zutatenliste anhand der Antworten. Behalte bestätigte Zutaten bei. Entferne widersprochene Zutaten. Keine bereits beantworteten Fragen wiederholen.'
  }else{
   const now=Date.now()
@@ -220,24 +220,40 @@ function receive(type,value){
   const result=parseReply(value,request.meal)
   if(request.meal){
    if(request.refining&&!result.items.length)throw Error()
-   const preferred=!request.refining&&suggest(db,{...result,exclude:draft.id})
-   const preserve=!request.refining&&draft.items.length>0
+   const preferred=request.refining?null:suggest(db,{...result,exclude:draft.id})
+   const linked=db.recipes.find(r=>r.id===draft.recipeId)
+   const keepManual=linked&&draft.manualRecipe&&!request.refining
    if(request.refining){
     draft.firstDish??=draft.detected||''
     draft.firstItems??=draft.extracted||[]
    }
    draft.detected=result.dish||''
    draft.extracted=result.items
-   draft.dish=request.refining?(result.dish||draft.dish):draft.dish||preferred?.dish||result.dish||''
-   draft.hint=preserve?'Aktuelle Zutaten beibehalten. Prüfe die KI-Liste oben.':preferred?.hint
-   if(!preserve)draft.items=preferred?.items||result.items
+   if(request.refining){
+    draft.items=result.items
+    draft.dish=result.dish||draft.dish
+    // A refinement wins over recipe defaults, including substitutions.
+    const recipe=matchRecipe(db.recipes,result)
+    if(!linked||!draft.manualRecipe){
+     draft.recipeId=recipe?.id
+     draft.manualRecipe=false
+    }
+    delete draft.hint
+   }else if(!keepManual){
+    draft.recipeId=preferred?.recipeId
+    draft.manualRecipe=false
+    draft.dish=preferred?.dish||result.dish||draft.dish
+    draft.hint=preferred?.hint
+    if(preferred?.items?.length||result.items.length)draft.items=preferred?.items||result.items
+   }
    draft.source=names[db.p]+' · '+db.models[db.p]
    draft.raw=foods(draft.items.join(',')).join(', ')
    const qa=draft.qa||[]
    draft.qa=qa.concat(result.questions.filter(q=>!qa.some(old=>old.q===q)).map(q=>({q,a:''})))
    form()
    if(request.refining&&previous)return finishEdit(false,true)
-   toast(request.refining?'Zutaten aktualisiert':'Analyse fertig. Bitte Zutaten prüfen.')
+   $('#items').scrollIntoView({block:'center'})
+   toast(request.refining?'Zutaten aktualisiert':keepManual?'Gewähltes Rezept beibehalten':preferred?.recipeId?'Rezept automatisch zugeordnet':'Analyse fertig. Bitte Zutaten prüfen.')
   }else if(result.name){
    page='stats'
    edit('h')
@@ -318,6 +334,7 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',e=>{
  const v=e.target.value
  switch(e.target.id){
+  case 'mealRecipe':chooseRecipe(v);break
   case 'day':if(v){day=v;home()}break
   case 'hours':hours=parseInt(v);stats();break
   case 'kind':kind=e.target.selectedIndex?v:'';stats();break

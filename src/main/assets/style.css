@@ -1,7 +1,9 @@
 *{box-sizing:border-box}
 :root{--ink:#163e36;--green:#145748;--mint:#e1efdc;--peach:#ffddc3;--line:#e4e6dc;--dim:#566b62}
 body{margin:0 auto;background:#faf9f3;color:var(--ink);font:16px/1.45 system-ui,sans-serif;max-width:640px;overflow-wrap:anywhere}
-main{padding:21px 19px 110px}
+main{padding:7px 19px 14px}
+main.with-tabs{padding-bottom:94px}
+main>h1:first-child{margin-top:8px}
 button,input,textarea,select{font:inherit;color:inherit;min-width:0}
 button{border:0;background:transparent;padding:10px;min-height:44px;font-weight:600;cursor:pointer;border-radius:16px;display:inline-flex;align-items:center;justify-content:center;gap:7px}
 button:active{opacity:.64}button:disabled{opacity:.42}
