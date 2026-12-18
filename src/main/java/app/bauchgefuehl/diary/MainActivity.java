@@ -21,6 +21,43 @@ public class MainActivity extends Activity {
     private SecretKey key;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private String pendingCsv;
+    private File capture;
+    private final ExecutorService updates=Executors.newSingleThreadExecutor();
+    private volatile Updates available;
+    private volatile boolean downloading;
+    private void installUpdate(){
+        updates.execute(()->{
+            try{
+                if(!getPackageManager().canRequestPackageInstalls()){
+                    event("installPermission","");
+                    return;
+                }
+                Intent installer=available.installer();
+                runOnUiThread(()->{
+                    try{startActivity(installer);}
+                    catch(Exception e){event("updateInfo","Android konnte die Installation nicht öffnen.");}
+                });
+            }catch(Exception e){event("updateInfo","Die Update-Datei konnte nicht verifiziert werden.");}
+        });
+    }
+    private final ExecutorService catalog=Executors.newSingleThreadExecutor();
+    private void startCamera(){
+        try{
+            File dir=new File(getCacheDir(),"capture");
+            if(!dir.isDirectory()&&!dir.mkdirs())throw new IOException();
+            capture=File.createTempFile("meal-", ".jpg",dir);
+            Uri uri=androidx.core.content.FileProvider.getUriForFile(this,getPackageName()+".camera",capture);
+            Intent intent=new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE)
+                .putExtra(android.provider.MediaStore.EXTRA_OUTPUT,uri)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            intent.setClipData(ClipData.newRawUri("Mahlzeit",uri));
+            startActivityForResult(intent,5);
+        }catch(Exception e){
+            if(capture!=null)capture.delete();
+            capture=null;
+            event("info","Keine Kamera verfügbar. Bitte ein Foto auswählen.");
+        }
+    }
     private char[] pendingPassword;
     private volatile String staged;
     private void backup(Uri uri,char[] pass)throws Exception{
@@ -64,6 +101,10 @@ public class MainActivity extends Activity {
     private static final String ORIGIN="https://app.invalid/";
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
+        File directory=new File(getCacheDir(),"capture");
+        if(b!=null&&b.containsKey("capture"))capture=new File(directory,b.getString("capture"));
+        File[] abandoned=directory.listFiles();
+        if(abandoned!=null)for(File f:abandoned)if(!f.equals(capture))f.delete();
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         web=new WebView(this);
         web.setBackgroundColor(Color.rgb(250,248,241));
@@ -143,6 +184,48 @@ public class MainActivity extends Activity {
         runOnUiThread(()->web.evaluateJavascript("receive("+JSONObject.quote(type)+","+JSONObject.quote(data)+")",null));
     }
     public class Bridge{
+        @JavascriptInterface public void checkUpdate(boolean manual){
+            if(downloading)return;
+            updates.execute(()->{
+                try{
+                    Updates candidate=new Updates(MainActivity.this);
+                    String tag=candidate.check();
+                    if(tag!=null){
+                        available=candidate;
+                        event("newVersion",tag);
+                    }else if(manual)event("updateInfo","Du nutzt die aktuelle Version.");
+                }catch(Exception e){
+                    if(manual)event("updateInfo","Update-Prüfung fehlgeschlagen. Bitte später versuchen.");
+                }
+            });
+        }
+        @JavascriptInterface public void downloadUpdate(){
+            if(downloading||available==null)return;
+            downloading=true;
+            updates.execute(()->{
+                try{available.download();installUpdate();}
+                catch(Exception e){event("updateInfo","Download oder Signaturprüfung fehlgeschlagen. Bitte später erneut versuchen.");}
+                finally{downloading=false;}
+            });
+        }
+        @JavascriptInterface public void allowInstall(){
+            runOnUiThread(()->{
+                try{
+                    startActivityForResult(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:"+getPackageName())),6);
+                }catch(Exception e){event("updateInfo","Bitte die Installation in Android erlauben.");}
+            });
+        }
+        @JavascriptInterface public void camera(){runOnUiThread(MainActivity.this::startCamera);}
+        @JavascriptInterface public void listModels(int p,String temporary,String token){
+            catalog.execute(()->{
+                try{
+                    String secret=temporary.isEmpty()?new String(get("key_"+p)):temporary;
+                    event("models"+token,Providers.models(p,secret));
+                }catch(Providers.Failure f){event("modelError"+token,f.getMessage());}
+                catch(Exception e){event("modelError"+token,"Modellliste nicht erreichbar. Bitte erneut versuchen.");}
+            });
+        }
         @JavascriptInterface public void archive(boolean restore,String password){
             runOnUiThread(()->{
                 pendingPassword=password.toCharArray();
@@ -219,6 +302,11 @@ public class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int code,int result,Intent i){
         super.onActivityResult(code,result,i);
+        if(code==6){
+            if(available!=null&&getPackageManager().canRequestPackageInstalls())installUpdate();
+            else event("updateInfo","Installation abgebrochen.");
+            return;
+        }
         String csv=pendingCsv;
         pendingCsv=null;
         if(code==3||code==4){
@@ -248,12 +336,18 @@ public class MainActivity extends Activity {
             });
             return;
         }
-        if(result!=RESULT_OK||i==null||i.getData()==null)return;
-        Uri uri=i.getData();
+        File cameraFile=code==5?capture:null;
+        if(code==5)capture=null;
+        if(result!=RESULT_OK||(cameraFile==null&&(i==null||i.getData()==null))){
+            if(cameraFile!=null)cameraFile.delete();
+            return;
+        }
+        Uri uri=cameraFile==null?i.getData():null;
         worker.execute(()->{
             try{
-                if(code==1){
-                    Bitmap image=ImageDecoder.decodeBitmap(ImageDecoder.createSource(getContentResolver(),uri),(d,info,s)->{
+                if(code==1||code==5){
+                    ImageDecoder.Source source=cameraFile!=null?ImageDecoder.createSource(cameraFile):ImageDecoder.createSource(getContentResolver(),uri);
+                    Bitmap image=ImageDecoder.decodeBitmap(source,(d,info,s)->{
                         int w=info.getSize().getWidth(),h=info.getSize().getHeight();
                         double f=Math.min(1,1800.0/Math.max(w,h));
                         d.setTargetSize(Math.max(1,(int)(w*f)),Math.max(1,(int)(h*f)));
@@ -270,8 +364,13 @@ public class MainActivity extends Activity {
                     event("info","CSV gespeichert");
                 }
             }catch(Exception e){event("info","Datei konnte nicht verarbeitet werden.");}
+            finally{if(cameraFile!=null)cameraFile.delete();}
         });
     }
     @Override public void onBackPressed(){web.evaluateJavascript("back()",null);}
-    @Override protected void onDestroy(){worker.shutdownNow();web.destroy();super.onDestroy();}
+    @Override protected void onSaveInstanceState(Bundle state){
+        if(capture!=null)state.putString("capture",capture.getName());
+        super.onSaveInstanceState(state);
+    }
+    @Override protected void onDestroy(){updates.shutdownNow();catalog.shutdownNow();worker.shutdownNow();web.destroy();super.onDestroy();}
 }

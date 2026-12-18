@@ -45,6 +45,11 @@ test('Korrekturen lokal lernen, Gleichstand und Rezeptvorrang',()=>{
  data.recipes.push({name:'Pfannkuchen',auto:true,items:['Butter']})
  assert.deepEqual(suggest(data,d).items,['Butter'])
 })
+test('Refine behält den ursprünglichen Vergleich für künftige Vorschläge',()=>{
+ const item={type:'m',firstDish:'Pfannkuchen',detected:'Waffeln',dish:'Waffeln',items:['Hafermilch','Himbeeren']}
+ const data={recipes:[],rows:[item,item]}
+ assert.deepEqual(suggest(data,{dish:'Pfannkuchen',items:[]}).items,item.items)
+})
 test('Kurze Mahlzeiten nur in den vorigen 24 Stunden',()=>{
  const m={type:'m',items:['Raclette'],time:h}
  assert.deepEqual(incomplete([m,{...m,complete:true},{...m,time:0},{...m,time:26*h},{...m,items:['Ei','Salz']}],[{time:25*h}]),[m])

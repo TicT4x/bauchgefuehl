@@ -157,4 +157,59 @@ function detailsFor(s){
  page='details'
  show(`<h1>Beschwerde erfasst</h1>${reminders(pending)}${btn('home','Später ergänzen','soft')}`)
 }
+let lookupToken,autoUpdate
+function refreshModels(){
+ const k=$('#key').value.trim()
+ if(!k&&!Device.hasKey(provider))return toast('Bitte API-Schlüssel eingeben.')
+ lookupToken=uuid()
+ $('#modelStatus').textContent='Modellliste wird geladen …'
+ Device.listModels(provider,k,lookupToken)
+}
+function modelResponse(type,data){
+ if(page!=='config'||!lookupToken)return
+ if(type==='modelError'+lookupToken)$('#modelStatus').textContent=data
+ if(type!=='models'+lookupToken)return
+ const list=JSON.parse(data)
+ const current=$('#model').value
+ const menu=$('#modelList')
+ if(!list.length){$('#modelStatus').textContent='Keine Modelle gefunden. Modell-ID von Hand eintragen.';return}
+ menu.innerHTML='<option value="">Modell auswählen …</option>'+options(list,current)+'<option value="@">Eigene Modell-ID</option>'
+ menu.value=list.includes(current)?current:''
+ $('#manual').hidden=list.includes(current)
+ $('#modelStatus').textContent=list.length+' Modelle vom Anbieter. Bildunterstützung und verfügbares Guthaben sind nicht garantiert.'
+}
+function refine(error=''){
+ capture()
+ const el=document.createElement('dialog')
+ el.id='refinement'
+ el.innerHTML=`<h2>Refine</h2><p>${esc(error||'Ergänze, was auf dem Foto nicht eindeutig ist.')}</p>
+ ${(draft.qa||[]).map((q,i)=>`<label>${esc(q.q)}<textarea id="q${i}" placeholder="Deine Antwort">${esc(q.a)}</textarea></label>`).join('')}
+ <label>Weitere Korrekturen<textarea id="correction" placeholder="Was soll geändert werden?">${esc(draft.note)}</textarea></label>
+ <small>Foto und Angaben an ${names[db.p]} senden. ${previous?'Der Eintrag wird bei Erfolg direkt gespeichert.':'Der Entwurf wird direkt aktualisiert.'}</small>
+ ${btn('submitRefine',error?'Erneut versuchen':'Antworten senden','primary')}${btn('cancelModal','Schließen','soft')}`
+ dialogAction=submit=>{
+  if(!submit)return
+  draft.qa?.forEach((q,i)=>q.a=el.querySelector('#q'+i).value.trim())
+  $('#note').value=el.querySelector('#correction').value
+  preview(true,true)
+ }
+ document.body.append(el)
+ el.oncancel=e=>{e.preventDefault();closeModal(false)}
+ el.showModal()
+}
+function refineFailure(message){
+ if(request.refining)refine(message+' Deine Antworten bleiben erhalten.')
+ else toast(message)
+}
+function handleUpdate(type,data){
+ if(type==='newVersion'){
+  if($('dialog')||busy||working||!['home','config'].includes(page)){autoUpdate=data;return}
+  autoUpdate=null
+  modal('Update verfügbar','Bauchgefühl '+data+' ist verfügbar. Die App lädt die APK von GitHub, prüft sie und öffnet die Android-Installation.','Herunterladen',yes=>{
+   if(yes){toast('Update wird geladen …');Device.downloadUpdate()}
+  })
+ }else if(type==='installPermission'){
+  modal('Installation erlauben','Erlaube Bauchgefühl in den Android-Einstellungen, dieses Update zu installieren. Kehre danach zur App zurück.','Einstellungen',yes=>{if(yes)Device.allowInstall()})
+ }else toast(data)
+}
 

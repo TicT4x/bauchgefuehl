@@ -50,6 +50,12 @@ nav button{padding-inline:6px;flex:1}
 dialog{width:min(90%,400px);background:#faf9f3;color:var(--ink);border:0;border-radius:26px;padding:22px;box-shadow:0 12px 60px #102e2840}
 dialog::backdrop{background:#09291fb0}
 dialog h2{margin:0 0 9px}
+[hidden]{display:none!important}
+dialog{max-height:88dvh;overflow-y:auto}
+#refinement textarea{min-height:62px}
+#refinement label{margin-top:12px}
+select{max-width:100%}
+.row button{min-width:0}
 dialog p{margin-bottom:10px}
 input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:var(--green)}
 .hero{cursor:pointer}

@@ -13,9 +13,10 @@ function suggest(db,result){
  let total=0
  for(const row of db.rows){
   if(row.type!=='m'||!row.items?.length||(result.exclude&&row.id===result.exclude))continue
-  const known=norm(row.detected||row.dish)
+  const known=norm(row.firstDish||row.detected||row.dish)
   const sameDish=dish&&dish===known
-  const sameRecognition=match&&row.extracted?.length&&signature(row.extracted)===match
+  const original=row.firstItems||row.extracted
+  const sameRecognition=match&&original?.length&&signature(original)===match
   if(!sameDish&&!sameRecognition)continue
   const k=signature(row.items)
   const group=counts.get(k)||{dish:row.dish||result.dish,items:row.items,n:0}
@@ -41,6 +42,7 @@ function validateJournal(data){
   if(r.type==='s'&&(!Number.isInteger(r.level)||r.level<1||r.level>10)||r.type!=='s'&&r.level!==undefined)throw Error()
   if(r.photo!==undefined&&(typeof r.photo!=='string'||!/^[a-f0-9-]{36}$/.test(r.photo)))throw Error()
   if(r.extracted!==undefined&&(!strings(r.extracted)||!Array.isArray(r.qa)))throw Error()
+  if(r.firstItems!==undefined&&!strings(r.firstItems)||r.firstDish!==undefined&&typeof r.firstDish!=='string')throw Error()
   if(r.qa!==undefined&&(!Array.isArray(r.qa)||!r.qa.every(x=>typeof x.q==='string'&&typeof x.a==='string')))throw Error()
   for(const field of ['dish','detected','note','source','hint','name'])if(r[field]!==undefined&&typeof r[field]!=='string')throw Error()
  }

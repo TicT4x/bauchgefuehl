@@ -42,42 +42,106 @@ final class Providers {
                 break;
             default: throw new Failure("Unbekannter Anbieter");
         }
-        HttpsURLConnection c=(HttpsURLConnection)new URL(url).openConnection();
-        c.setInstanceFollowRedirects(false);
-        c.setConnectTimeout(15000);
-        c.setReadTimeout(75000);
-        c.setUseCaches(false);
-        c.setRequestMethod("POST");
-        c.setDoOutput(true);
-        c.setRequestProperty("Content-Type","application/json");
-        if(p==0)c.setRequestProperty("Authorization","Bearer "+key);
-        if(p==1)c.setRequestProperty("x-goog-api-key",key);
-        if(p==2){
-            c.setRequestProperty("x-api-key",key);
-            c.setRequestProperty("anthropic-version","2023-06-01");
+        JSONObject res=request(p,url,key,body);
+        if(p==0)return res.getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content");
+        JSONArray result=p==1?res.getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts"):res.getJSONArray("content");
+        StringBuilder textParts=new StringBuilder();
+        for(int i=0;i<result.length();i++){
+            JSONObject part=result.getJSONObject(i);
+            if(part.has("text")&&!part.optBoolean("thought"))textParts.append(part.getString("text"));
         }
-        try{
-            byte[] bytes=body.toString().getBytes("UTF-8");
-            c.setFixedLengthStreamingMode(bytes.length);
-            try(OutputStream out=c.getOutputStream()){out.write(bytes);}
-            int status=c.getResponseCode();
-            if(status!=200)throw new Failure("HTTP "+status+" · Bitte Schlüssel, Modell und API-Guthaben prüfen.");
-            StringBuilder sb=new StringBuilder();
-            try(BufferedReader in=new BufferedReader(new InputStreamReader(c.getInputStream(),"UTF-8"))){
-                String line;
-                while((line=in.readLine())!=null){
-                    sb.append(line);
-                    if(sb.length()>1000000)throw new Failure("Antwort zu lang");
+        if(textParts.length()==0)throw new Failure("Keine Textantwort erhalten.");
+        return textParts.toString();
+    }
+
+    static String models(int p,String key)throws Exception{
+        if(key.isEmpty())throw new Failure("Bitte einen API-Schlüssel eingeben.");
+        String base=switch(p){
+            case 0 -> "https://api.openai.com/v1/models";
+            case 1 -> "https://generativelanguage.googleapis.com/v1beta/models?pageSize=100";
+            case 2 -> "https://api.anthropic.com/v1/models?limit=100";
+            default -> throw new Failure("Unbekannter Anbieter");
+        };
+        java.util.Set<String> ids=new java.util.TreeSet<>();
+        String url=base;
+        for(int page=0;page<20;page++){
+            JSONObject response=request(p,url,key,null);
+            JSONArray list=response.getJSONArray(p==1?"models":"data");
+            for(int i=0;i<list.length();i++){
+                JSONObject m=list.getJSONObject(i);
+                String id=m.getString(p==1?"name":"id").replaceFirst("^models/","");
+                if(!id.matches("[a-zA-Z0-9._-]{1,100}"))continue;
+                if(p==1){
+                    JSONArray actions=m.optJSONArray("supportedGenerationMethods");
+                    boolean ok=actions==null;
+                    if(actions!=null)for(int j=0;j<actions.length();j++)
+                        if("generateContent".equals(actions.getString(j)))ok=true;
+                    if(!ok)continue;
                 }
+                ids.add(id);
             }
-            JSONObject res=new JSONObject(sb.toString());
-            if(p==0)return res.getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content");
-            JSONArray result=p==1?res.getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts"):res.getJSONArray("content");
-            for(int i=0;i<result.length();i++){
-                JSONObject part=result.getJSONObject(i);
-                if(part.has("text")&&!part.optBoolean("thought"))return part.getString("text");
+            String next=p==1?response.optString("nextPageToken",""):
+                p==2&&response.optBoolean("has_more")?response.getString("last_id"):"";
+            if(next.isEmpty())break;
+            url=base+(p==1?"&pageToken=":"&after_id=")+URLEncoder.encode(next,"UTF-8");
+        }
+        return new JSONArray(ids).toString();
+    }
+
+    private static Failure failure(int status){
+        String reason=switch(status){
+            case 400 -> "Anfrage abgelehnt. Bitte Modell und Bildunterstützung prüfen.";
+            case 401,403 -> "Bitte API-Schlüssel und Zugriffsrechte prüfen.";
+            case 404 -> "Modell nicht verfügbar. Modellliste aktualisieren.";
+            case 429 -> "Anfragelimit erreicht. Bitte später versuchen oder Kontingent prüfen.";
+            case 503,529 -> "Dienst vorübergehend überlastet. Bitte später erneut versuchen.";
+            default -> "Anbieterfehler. Bitte später erneut versuchen.";
+        };
+        return new Failure("HTTP "+status+" · "+reason);
+    }
+
+    private static JSONObject request(int p,String url,String key,JSONObject body)throws Exception{
+        for(int attempt=0;;attempt++){
+            if(Thread.interrupted())throw new InterruptedException();
+            HttpsURLConnection c=(HttpsURLConnection)new URL(url).openConnection();
+            c.setInstanceFollowRedirects(false);
+            c.setConnectTimeout(15000);
+            c.setReadTimeout(75000);
+            c.setUseCaches(false);
+            c.setRequestMethod(body==null?"GET":"POST");
+            c.setDoOutput(body!=null);
+            c.setRequestProperty("Content-Type","application/json");
+            if(p==0)c.setRequestProperty("Authorization","Bearer "+key);
+            if(p==1)c.setRequestProperty("x-goog-api-key",key);
+            if(p==2){
+                c.setRequestProperty("x-api-key",key);
+                c.setRequestProperty("anthropic-version","2023-06-01");
             }
-            throw new Failure("Keine Textantwort erhalten.");
-        }finally{c.disconnect();}
+            try{
+                if(body!=null){
+                    byte[] bytes=body.toString().getBytes("UTF-8");
+                    c.setFixedLengthStreamingMode(bytes.length);
+                    try(OutputStream out=c.getOutputStream()){out.write(bytes);}
+                }
+                int status=c.getResponseCode();
+                if((status==503||status==529)&&attempt<2){
+                    int seconds=c.getHeaderFieldInt("Retry-After",0);
+                    if(seconds>12)throw failure(status);
+                    c.disconnect();
+                    Thread.sleep(Math.max(1<<attempt,seconds)*1000L);
+                    continue;
+                }
+                if(status!=200)throw failure(status);
+                StringBuilder sb=new StringBuilder();
+                try(BufferedReader in=new BufferedReader(new InputStreamReader(c.getInputStream(),"UTF-8"))){
+                    String line;
+                    while((line=in.readLine())!=null){
+                        sb.append(line);
+                        if(sb.length()>2000000)throw new Failure("Antwort zu lang");
+                    }
+                }
+                return new JSONObject(sb.toString());
+            }finally{c.disconnect();}
+        }
     }
 }
