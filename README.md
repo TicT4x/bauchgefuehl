@@ -2,17 +2,15 @@
 
 Android-Prototyp für ein Ernährungs- und Beschwerdetagebuch. Ab Android 9 mit aktuellem Android System WebView. Die Bedienoberfläche ist auf Deutsch.
 
-[Aktuelle APK bei GitHub herunterladen](https://github.com/TicT4x/bauchgefuehl/releases/latest)
+**Sicherheitshinweis** Version 0.3.0 wurde nach einer Meldung von Google Play Protect zurückgezogen. Die Ursache ist noch ungeklärt. Die Testversion 0.3.1 enthält keinen APK-Installer mehr. Play Protect aktiviert lassen und bei einer Warnung die Installation abbrechen.
 
 ## Updates
 
-Version 0.3.0 einmalig von Hand über die bestehende Installation installieren. Vorher möglichst ein Backup anlegen. Die App prüft bei jedem Start das neueste reguläre Release über die GitHub-API. Dadurch erhält GitHub Verbindungsdaten wie die IP-Adresse. Das Tagebuch bleibt lokal. In den Einstellungen lässt sich die Suche manuell starten.
-
-Nach Bestätigung lädt die App die APK herunter. Sie prüft SHA-256, Paketnamen, Versionsnummer, höheren Versionscode und die Übereinstimmung der Signatur. Android fragt ggf. nach der Erlaubnis zur Installation aus dieser Quelle und bestätigt die Installation mit dir. Eigenständig signierte Builds können nicht durch die hier veröffentlichten APKs ersetzt werden.
+Die App prüft beim Start das neueste reguläre Release über die GitHub-API. Dadurch erhält GitHub Verbindungsdaten wie die IP-Adresse. Das Tagebuch bleibt lokal. In den Einstellungen lässt sich die Suche manuell starten. Die App kann die Versionshinweise im Browser öffnen. Sie lädt keine Installationspakete herunter und fordert keine Installation an.
 
 ## Ausprobieren
 
-1. Die signierte Vorschau-APK auf dem Android-Gerät öffnen. Bei Bedarf die Installation aus der gewählten Quelle einmalig erlauben.
+1. Vor dem Test ein verschlüsseltes Backup anlegen und die vorhandene App nicht deinstallieren. Die signierte Vorschau-APK auf dem Android-Gerät öffnen.
 2. Im Tagebuch den Tag wählen. Über „Mahlzeit“ die Systemkamera starten, ein Foto auswählen oder Zutaten durch Kommas getrennt eingeben. Die Uhrzeit ist änderbar.
 3. Optional unter „Einstellungen“ OpenAI, Gemini oder Claude wählen, den API-Schlüssel eintragen und „Modelle laden“ antippen. Gespeicherte Schlüssel werden beim Öffnen der Einstellungen für die Modellabfrage verwendet. Die API-Liste ist keine Garantie für Bildunterstützung oder Kontingent. Alternativ die Modell-ID von Hand eintragen. Das Modell muss Bilder unterstützen. Eine Chat-Mitgliedschaft ersetzt den API-Zugang nicht.
 4. „Foto mit … analysieren“ sendet das Foto, den Gerichtsnamen, die Zutaten, Antworten und den Kommentar sofort an den gewählten Anbieter. Über „Refine“ Fragen beantworten und Korrekturen senden. Bei Erfolg werden die Zutaten sofort aktualisiert. Bestehende Einträge werden dabei inklusive weiterer Änderungen gespeichert. Neue Mahlzeiten bleiben bis zum Speichern ein Entwurf. Bei Überlastung (503 oder 529) versucht die App es bis zu zweimal erneut.

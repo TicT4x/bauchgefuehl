@@ -205,11 +205,9 @@ function handleUpdate(type,data){
  if(type==='newVersion'){
   if($('dialog')||busy||working||!['home','config'].includes(page)){autoUpdate=data;return}
   autoUpdate=null
-  modal('Update verfügbar','Bauchgefühl '+data+' ist verfügbar. Die App lädt die APK von GitHub, prüft sie und öffnet die Android-Installation.','Herunterladen',yes=>{
-   if(yes){toast('Update wird geladen …');Device.downloadUpdate()}
+  modal('Update verfügbar','Bauchgefühl '+data+' ist verfügbar. Möchtest du die Versionshinweise auf GitHub ansehen?','Hinweise lesen',yes=>{
+   if(yes)Device.releaseNotes()
   })
- }else if(type==='installPermission'){
-  modal('Installation erlauben','Erlaube Bauchgefühl in den Android-Einstellungen, dieses Update zu installieren. Kehre danach zur App zurück.','Einstellungen',yes=>{if(yes)Device.allowInstall()})
  }else toast(data)
 }
 

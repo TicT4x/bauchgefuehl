@@ -23,23 +23,6 @@ public class MainActivity extends Activity {
     private String pendingCsv;
     private File capture;
     private final ExecutorService updates=Executors.newSingleThreadExecutor();
-    private volatile Updates available;
-    private volatile boolean downloading;
-    private void installUpdate(){
-        updates.execute(()->{
-            try{
-                if(!getPackageManager().canRequestPackageInstalls()){
-                    event("installPermission","");
-                    return;
-                }
-                Intent installer=available.installer();
-                runOnUiThread(()->{
-                    try{startActivity(installer);}
-                    catch(Exception e){event("updateInfo","Android konnte die Installation nicht öffnen.");}
-                });
-            }catch(Exception e){event("updateInfo","Die Update-Datei konnte nicht verifiziert werden.");}
-        });
-    }
     private final ExecutorService catalog=Executors.newSingleThreadExecutor();
     private void startCamera(){
         try{
@@ -185,13 +168,11 @@ public class MainActivity extends Activity {
     }
     public class Bridge{
         @JavascriptInterface public void checkUpdate(boolean manual){
-            if(downloading)return;
             updates.execute(()->{
                 try{
                     Updates candidate=new Updates(MainActivity.this);
                     String tag=candidate.check();
                     if(tag!=null){
-                        available=candidate;
                         event("newVersion",tag);
                     }else if(manual)event("updateInfo","Du nutzt die aktuelle Version.");
                 }catch(Exception e){
@@ -199,21 +180,11 @@ public class MainActivity extends Activity {
                 }
             });
         }
-        @JavascriptInterface public void downloadUpdate(){
-            if(downloading||available==null)return;
-            downloading=true;
-            updates.execute(()->{
-                try{available.download();installUpdate();}
-                catch(Exception e){event("updateInfo","Download oder Signaturprüfung fehlgeschlagen. Bitte später erneut versuchen.");}
-                finally{downloading=false;}
-            });
-        }
-        @JavascriptInterface public void allowInstall(){
+        @JavascriptInterface public void releaseNotes(){
             runOnUiThread(()->{
                 try{
-                    startActivityForResult(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                        Uri.parse("package:"+getPackageName())),6);
-                }catch(Exception e){event("updateInfo","Bitte die Installation in Android erlauben.");}
+                    startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/TicT4x/bauchgefuehl/releases")));
+                }catch(ActivityNotFoundException e){event("updateInfo","Kein Browser verfügbar.");}
             });
         }
         @JavascriptInterface public void camera(){runOnUiThread(MainActivity.this::startCamera);}
@@ -302,11 +273,6 @@ public class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int code,int result,Intent i){
         super.onActivityResult(code,result,i);
-        if(code==6){
-            if(available!=null&&getPackageManager().canRequestPackageInstalls())installUpdate();
-            else event("updateInfo","Installation abgebrochen.");
-            return;
-        }
         String csv=pendingCsv;
         pendingCsv=null;
         if(code==3||code==4){

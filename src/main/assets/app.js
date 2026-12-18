@@ -163,7 +163,7 @@ function settings(){
  ${btn('connect','Einstellungen speichern','primary')}${has?btn('forget','Schlüssel löschen','danger'):''}
  <h2>Updates</h2><p>Beim Start prüft die App GitHub auf neue Versionen. Tagebuchdaten werden dabei nicht übertragen.</p>${btn('updates','Nach Updates suchen','soft')}
  <h2>Privatsphäre</h2><p>Einträge, Fotokopien und Schlüssel liegen verschlüsselt auf diesem Gerät. Nur nach deiner Freigabe übermittelt die App ausgewählte Inhalte direkt an den Anbieter. Es gibt keine automatische Cloud-Sicherung. Beim Löschen der App gehen die lokalen Daten verloren.</p>
- <h2>Über Bauchgefühl</h2><p>Version 0.3 · Beobachtungen helfen dir beim Gespräch mit medizinischem Fachpersonal. Die App stellt keine Diagnose.</p>`,!returnTo)
+ <h2>Über Bauchgefühl</h2><p>Version 0.3.1 · Beobachtungen helfen dir beim Gespräch mit medizinischem Fachpersonal. Die App stellt keine Diagnose.</p>`,!returnTo)
  if(has)refreshModels()
 }
 function preview(meal,refining=false){
@@ -198,7 +198,7 @@ function preview(meal,refining=false){
 }
 function receive(type,value){
  if(type.startsWith('model'))return modelResponse(type,value)
- if(['newVersion','installPermission','updateInfo'].includes(type))return handleUpdate(type,value)
+ if(['newVersion','updateInfo'].includes(type))return handleUpdate(type,value)
  if(type==='archive'){working=false;settings();return toast(value)}
  if(type==='staged')return confirmRestore()
  if(type==='info')return toast(value)
