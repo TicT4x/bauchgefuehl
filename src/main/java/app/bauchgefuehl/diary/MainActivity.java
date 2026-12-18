@@ -9,6 +9,12 @@ import android.security.keystore.*;
 import android.util.*;
 import android.view.*;
 import android.webkit.*;
+import android.widget.FrameLayout;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import java.io.*;
 import java.security.KeyStore;
 import java.util.concurrent.*;
@@ -89,16 +95,26 @@ public class MainActivity extends Activity {
         File[] abandoned=directory.listFiles();
         if(abandoned!=null)for(File f:abandoned)if(!f.equals(capture))f.delete();
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        WindowCompat.setDecorFitsSystemWindows(getWindow(),false);
+        FrameLayout content=new FrameLayout(this);
+        int background=getColor(R.color.diary_background);
+        content.setBackgroundColor(background);
         web=new WebView(this);
-        web.setBackgroundColor(Color.rgb(250,248,241));
+        web.setBackgroundColor(background);
         web.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
-        web.setOnApplyWindowInsetsListener((v,i)->{
-            v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),
-                i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());
-            return i.consumeSystemWindowInsets();
+        content.addView(web,FrameLayout.LayoutParams.MATCH_PARENT,FrameLayout.LayoutParams.MATCH_PARENT);
+        // Keep the entire WebView, including fixed controls, outside system UI.
+        ViewCompat.setOnApplyWindowInsetsListener(content,(view,windowInsets)->{
+            Insets safe=windowInsets.getInsets(WindowInsetsCompat.Type.systemBars()
+                |WindowInsetsCompat.Type.displayCutout()|WindowInsetsCompat.Type.ime());
+            view.setPadding(safe.left,safe.top,safe.right,safe.bottom);
+            return WindowInsetsCompat.CONSUMED;
         });
-        getWindow().getDecorView().setSystemUiVisibility(0);
-        setContentView(web);
+        setContentView(content);
+        WindowInsetsControllerCompat bars=WindowCompat.getInsetsController(getWindow(),content);
+        bars.setAppearanceLightStatusBars(true);
+        bars.setAppearanceLightNavigationBars(true);
+        ViewCompat.requestApplyInsets(content);
         if(android.os.Build.VERSION.SDK_INT>=33){
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
                 android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,()->web.evaluateJavascript("back()",null));
