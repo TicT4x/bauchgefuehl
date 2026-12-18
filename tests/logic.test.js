@@ -31,3 +31,27 @@ test('Simulierte KI-Antworten und ungültige Daten',()=>{
  assert.deepEqual(parseReply('{"food":"Ei","reason":"2 Treffer"}',false),{name:'Ei',note:'2 Treffer'})
  assert.throws(()=>parseReply('Fehler',true))
 })
+const {suggest,incomplete,validateJournal}=require('../src/main/assets/smart.js')
+test('Korrekturen lokal lernen, Gleichstand und Rezeptvorrang',()=>{
+ const a={type:'m',detected:'Pfannkuchen',dish:'Waffeln',items:['Hafermilch','Himbeeren']}
+ const b={...a,items:['Ei','Mehl']}
+ const d={dish:'Pfannkuchen',items:['Mehl']}
+ const data={recipes:[],rows:[a]}
+ assert.equal(suggest(data,d),undefined)
+ data.rows.push(a,b)
+ assert.deepEqual(suggest(data,d).items,a.items)
+ data.rows.push(b)
+ assert.equal(suggest(data,d),undefined)
+ data.recipes.push({name:'Pfannkuchen',auto:true,items:['Butter']})
+ assert.deepEqual(suggest(data,d).items,['Butter'])
+})
+test('Kurze Mahlzeiten nur in den vorigen 24 Stunden',()=>{
+ const m={type:'m',items:['Raclette'],time:h}
+ assert.deepEqual(incomplete([m,{...m,complete:true},{...m,time:0},{...m,time:26*h},{...m,items:['Ei','Salz']}],[{time:25*h}]),[m])
+})
+test('Backup-Struktur, Hex-IDs und ungültige Daten',()=>{
+ const data={p:0,recipes:[],models:['a','b','c'],rows:[{type:'m',time:0,id:'fa-b-c-d',local:'2026-01-02T10:00',items:[]}]}
+ validateJournal(data)
+ data.rows[0].local='<b>test</b>'
+ assert.throws(()=>validateJournal(data))
+})

@@ -10,6 +10,8 @@
 *.pem
 *.env*
 *.csv
+*.bgbackup
+*.class
 *.db*
 *.jpg
 *.png

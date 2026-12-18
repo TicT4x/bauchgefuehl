@@ -21,6 +21,46 @@ public class MainActivity extends Activity {
     private SecretKey key;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private String pendingCsv;
+    private char[] pendingPassword;
+    private volatile String staged;
+    private void backup(Uri uri,char[] pass)throws Exception{
+        byte[] journal=get("journal");
+        JSONArray rows=new JSONObject(new String(journal,"UTF-8")).getJSONArray("rows");
+        try(DataOutputStream out=new DataOutputStream(getContentResolver().openOutputStream(uri,"wt"))){
+            Archive a=Archive.create(out,pass);
+            a.write(out,journal);
+            for(int j=0;j<rows.length();j++){
+                String id=rows.getJSONObject(j).optString("photo");
+                if(!id.isEmpty())a.write(out,get("img_"+id));
+            }
+        }
+    }
+    // Never overwrite live photos. Only switch the journal after verification and confirmation.
+    private void stage(Uri uri,char[] pass)throws Exception{
+        staged=null;
+        try(DataInputStream in=new DataInputStream(getContentResolver().openInputStream(uri))){
+            Archive a=Archive.open(in,pass);
+            JSONObject journal=new JSONObject(new String(a.read(in),"UTF-8"));
+            JSONArray rows=journal.getJSONArray("rows");
+            for(int j=0;j<rows.length();j++){
+                JSONObject r=rows.getJSONObject(j);
+                if(!r.optString("photo").isEmpty()){
+                    byte[] image=a.read(in);
+                    BitmapFactory.Options opts=new BitmapFactory.Options();
+                    opts.inJustDecodeBounds=true;
+                    BitmapFactory.decodeByteArray(image,0,image.length,opts);
+                    if(opts.outWidth<1||opts.outHeight<1||opts.outWidth>1800||opts.outHeight>1800)
+                        throw new IOException();
+                    String id=java.util.UUID.randomUUID().toString();
+                    put("img_"+id,image);
+                    if(!java.util.Arrays.equals(image,get("img_"+id)))throw new IOException();
+                    r.put("photo",id);
+                }
+            }
+            a.finish(in);
+            staged=journal.toString();
+        }
+    }
     private static final String ORIGIN="https://app.invalid/";
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
@@ -35,6 +75,10 @@ public class MainActivity extends Activity {
         });
         getWindow().getDecorView().setSystemUiVisibility(0);
         setContentView(web);
+        if(android.os.Build.VERSION.SDK_INT>=33){
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,()->web.evaluateJavascript("back()",null));
+        }
         WebSettings settings=web.getSettings();
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
@@ -47,7 +91,7 @@ public class MainActivity extends Activity {
                 String url=r.getUrl().toString();
                 if(url.startsWith(ORIGIN)){
                     String name=url.substring(ORIGIN.length());
-                    if(name.matches("index[.]html|style[.]css|app[.]js|logic[.]js")){
+                    if(name.matches("index[.]html|style[.]css|app[.]js|logic[.]js|smart[.]js|features[.]js")){
                         String mime=name.endsWith("js")?"application/javascript":name.endsWith("css")?"text/css":"text/html";
                         try{return new WebResourceResponse(mime,"UTF-8",getAssets().open(name));}
                         catch(IOException ignored){}
@@ -99,12 +143,33 @@ public class MainActivity extends Activity {
         runOnUiThread(()->web.evaluateJavascript("receive("+JSONObject.quote(type)+","+JSONObject.quote(data)+")",null));
     }
     public class Bridge{
+        @JavascriptInterface public void archive(boolean restore,String password){
+            runOnUiThread(()->{
+                pendingPassword=password.toCharArray();
+                Intent intent=new Intent(restore?Intent.ACTION_OPEN_DOCUMENT:Intent.ACTION_CREATE_DOCUMENT)
+                    .addCategory(Intent.CATEGORY_OPENABLE).setType(restore?"*/*":"application/octet-stream");
+                if(!restore)intent.putExtra(Intent.EXTRA_TITLE,"Bauchgefuehl-"+System.currentTimeMillis()+".bgbackup");
+                try{startActivityForResult(intent,restore?4:3);}
+                catch(ActivityNotFoundException e){
+                    java.util.Arrays.fill(pendingPassword,'\0');
+                    pendingPassword=null;
+                    event("archive","Dateiauswahl nicht verfügbar");
+                }
+            });
+        }
+        @JavascriptInterface public String stagedJournal(){return staged;}
+        @JavascriptInterface public boolean finishRestore(boolean accept){
+            String json=staged;
+            staged=null;
+            boolean ok=!accept||(json!=null&&save(json));
+            cleanup();
+            return ok;
+        }
         // Remove abandoned photo drafts only after successfully reading the journal.
         @JavascriptInterface public void cleanup(){
             try{
                 String json=new String(get("journal"));
-                if(json.isEmpty())return;
-                JSONArray rows=new JSONObject(json).getJSONArray("rows");
+                JSONArray rows=json.isEmpty()?new JSONArray():new JSONObject(json).getJSONArray("rows");
                 java.util.Set<String> used=new java.util.HashSet<>();
                 for(int i=0;i<rows.length();i++)used.add("img_"+rows.getJSONObject(i).optString("photo"));
                 for(String name:getNoBackupFilesDir().list()){
@@ -156,6 +221,33 @@ public class MainActivity extends Activity {
         super.onActivityResult(code,result,i);
         String csv=pendingCsv;
         pendingCsv=null;
+        if(code==3||code==4){
+            char[] pass=pendingPassword;
+            pendingPassword=null;
+            if(pass==null)return;
+            if(result!=RESULT_OK||i==null||i.getData()==null){
+                java.util.Arrays.fill(pass,'\0');
+                event("archive","Abgebrochen");
+                return;
+            }
+            worker.execute(()->{
+                try{
+                    if(code==3){
+                        backup(i.getData(),pass);
+                        event("archive","Backup inklusive Fotos gespeichert");
+                    }else{
+                        stage(i.getData(),pass);
+                        event("staged","");
+                    }
+                }catch(Exception e){
+                    staged=null;
+                    new Bridge().cleanup();
+                    event("archive",code==3?"Backup fehlgeschlagen. Speicherplatz und Ziel prüfen.":
+                        "Wiederherstellung fehlgeschlagen. Passwort, Datei und Speicherplatz prüfen.");
+                }finally{java.util.Arrays.fill(pass,'\0');}
+            });
+            return;
+        }
         if(result!=RESULT_OK||i==null||i.getData()==null)return;
         Uri uri=i.getData();
         worker.execute(()->{

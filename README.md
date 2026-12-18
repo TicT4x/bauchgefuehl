@@ -7,10 +7,24 @@ Privater Android-Prototyp für ein Ernährungs- und Beschwerdetagebuch. Ab Andro
 1. Die signierte Vorschau-APK auf dem Android-Gerät öffnen. Bei Bedarf die Installation aus der gewählten Quelle einmalig erlauben.
 2. Im Tagebuch den Tag wählen. Über „Mahlzeit“ ein Foto aus dem Android-Dateidialog wählen oder Zutaten durch Kommas getrennt eingeben. Die Uhrzeit ist änderbar.
 3. Optional unter „Einstellungen“ OpenAI, Gemini oder Claude und die Modell-ID wählen. Einen eigenen API-Schlüssel direkt am Gerät eintragen. Das Modell muss Bilder unterstützen. Eine Chat-Mitgliedschaft ersetzt den API-Zugang nicht.
-4. Über „Foto mit … analysieren“ die Vorschau kontrollieren und den Versand bestätigen. Rückfragen beantworten und erneut analysieren oder die Zutaten direkt ändern. Die letzte KI-Erkennung bleibt separat sichtbar. Erneute Analysen ergänzen die Liste. Falsche Zutaten vor dem Speichern entfernen.
-5. Über „Beschwerde“ Art, Stärke von 1 bis 10, Zeit und Notizen speichern. Einträge zum Bearbeiten oder Löschen antippen.
-6. Unter „Muster“ eine Beschwerde und das Zeitfenster auswählen. Eigene oder von der KI vorgeschlagene Verdachtsfälle lassen sich bearbeiten und speichern. Die KI erhält nach Freigabe nur Zeit, Zutaten, Beschwerdeart und Stärke aus dem gewählten Zeitraum.
+4. „Foto mit … analysieren“ sendet das Foto, den Gerichtsnamen, die Zutaten, Antworten und den Kommentar sofort an den gewählten Anbieter. Rückfragen beantworten und erneut analysieren oder die Zutaten direkt ändern. Bei bereits befüllter Liste die neue Erkennung bei Bedarf mit „KI-Liste übernehmen“ einsetzen.
+5. Über „Beschwerde“ Art, Stärke von 1 bis 10, Beginn, optionale Dauer in Stunden und Minuten und Notizen speichern. Über die Monatsansicht im Kalender findest du Tage mit Beschwerden. Nach dem Speichern kannst du Mahlzeiten mit weniger als zwei Zutaten aus den vorherigen 24 Stunden konkretisieren. „Zutaten vollständig“ beendet den Hinweis.
+6. Unter „Muster“ eine Beschwerde und das Zeitfenster auswählen. Eigene oder von der KI vorgeschlagene Verdachtsfälle lassen sich bearbeiten und speichern. Die KI erhält nach Freigabe nur Zeit, Gericht, Zutaten, Beschwerdeart, Dauer und Stärke aus dem gewählten Zeitraum.
 7. „CSV speichern“ exportiert alle Einträge mit UTF-8-BOM und Semikolon. Die ID verbindet mehrere Zutaten derselben Mahlzeit. Für die Anzahl von Mahlzeiten eindeutige IDs zählen. Zeitangaben enthalten UTC und ursprüngliche Ortszeit. Die unverschlüsselte CSV enthält sensible Freitexte. Einen vertrauenswürdigen Speicherort wählen.
+
+## Rezepte und persönliche Vorschläge
+
+„Rezepte“ verwaltet Namen und Zutaten. Alternativ eine Mahlzeit als Rezept speichern. Über „Rezept verwenden“ eine Kopie der Zutaten auswählen. Änderungen am Rezept ändern keine alten Einträge. Optional für einzelne Rezepte die automatische Übernahme bei passendem Gerichtsnamen aktivieren.
+
+Die App vergleicht den erkannten Gerichtsnamen und die erkannte Zutatenliste lokal mit früheren Mahlzeiten. Bei mindestens zwei gleichen gespeicherten Varianten und mehr als 50 Prozent der passenden Einträge schlägt sie die häufigste Zutatenliste vor. Das ist keine visuelle Ähnlichkeitssuche. Automatisch zugeordnete Rezepte haben Vorrang. Den Abgleich mit der Historie kannst du in den Einstellungen deaktivieren.
+
+## Backup und Wiederherstellung
+
+In „Einstellungen“ ein Backup erstellen, ein eigenes Passwort mit mindestens 12 Zeichen zweimal eingeben und einen Speicherort außerhalb des App-Speichers wählen. Für einen Gerätewechsel die Datei mit der Endung `.bgbackup` auf das Zielgerät übertragen. Passwort getrennt aufbewahren. Ohne Passwort gibt es keine Wiederherstellung.
+
+„Backup wiederherstellen“ prüft Passwort, Datenstruktur und Fotos vor der Bestätigung. Beim Bestätigen werden Tagebuch, Fotos, Rezepte und Einstellungen vollständig ersetzt. Vorher ggf. eine Sicherung des Zielgeräts erstellen. Vorhandene API-Schlüssel bleiben auf dem Gerät. Auf einem neuen Gerät die Schlüssel neu hinterlegen.
+
+Format BG01 mit 32 Byte Zufallssalz pro Archiv, PBKDF2-HMAC-SHA256 mit 600.000 Iterationen und AES-256-GCM je Datensatz. Maximal 16 MiB pro Datensatz (Tagebuch oder einzelne Fotokopie). Für den Import muss Platz für die neuen Fotos neben den vorhandenen verfügbar sein.
 
 ## Grenzen
 
@@ -21,7 +35,7 @@ Die Auswertung zählt Mahlzeiten mit mindestens einer nachfolgenden Beschwerde i
 - Kein eigener Server, Tracking oder automatischer Upload. Die lokale WebView lädt nur gebündelte Dateien. Die Android-Schicht sendet bestätigte Anfragen an feste HTTPS-Endpunkte ohne Weiterleitungen.
 - Einträge in einer atomar aktualisierten JSON-Datei, Fotos und benutzereigene Schlüssel separat. AES-GCM mit Android Keystore im privaten Speicher der App. Die App hat keine eigene PIN. Wer das entsperrte Gerät bedienen kann, kann die Daten lesen und Schlüssel verwenden.
 - Pro Mahlzeit eine neu kodierte JPEG-Kopie mit maximal 1800 Pixeln Kantenlänge. Die Originaldatei bleibt am ursprünglichen Speicherort. Bilder können selbst identifizierende Details enthalten.
-- Deinstallation oder Löschen der App-Daten entfernt das Tagebuch. Keine Wiederherstellung aus CSV. Vor längerem Einsatz ist ein verschlüsseltes Backup mit Fotos und Import sinnvoll.
+- Deinstallation oder Löschen der App-Daten entfernt das Tagebuch. Keine Wiederherstellung aus CSV. Vor Deinstallation oder Gerätewechsel ein verschlüsseltes Backup anlegen.
 - Die Vorschau ist lokal mit dem Android-Entwicklungsschlüssel signiert. Für Updates denselben Schlüssel und dieselbe Paket-ID verwenden. Keine Vorschau im Store veröffentlichen.
 - Vor öffentlicher Verteilung insbesondere Schlüsselverwaltung, Kostenlimits, Datenschutz, medizinische Zweckbestimmung, Release-Signatur und Migration prüfen. Keinen gemeinsamen Anbieterschlüssel in die App aufnehmen. Für einen eigenen Dienst serverseitige Schlüsselverwaltung und Authentifizierung einplanen.
 
@@ -32,6 +46,8 @@ Projektordner in Android Studio öffnen. Android SDK 36, Build Tools 36.0.0 und 
 ```powershell
 .\gradlew.bat assemblePreview
 node --test tests/logic.test.js
+javac -encoding UTF-8 -d build/archive-test src/main/java/app/bauchgefuehl/diary/Archive.java tests/ArchiveTest.java
+java -cp build/archive-test app.bauchgefuehl.diary.ArchiveTest
 ```
 
 Die APK liegt unter `build/outputs/apk/preview/`. Keine Schlüssel, echten Tagebuchdaten, privaten Bilder, Exporte oder Signaturdateien in Git oder Issues ablegen.
