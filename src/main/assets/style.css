@@ -1,0 +1,54 @@
+*{box-sizing:border-box}
+:root{--ink:#163e36;--green:#145748;--mint:#e1efdc;--peach:#ffddc3;--line:#e4e6dc;--dim:#566b62}
+body{margin:0 auto;background:#faf9f3;color:var(--ink);font:16px/1.45 system-ui,sans-serif;max-width:640px;overflow-wrap:anywhere}
+main{padding:21px 19px 110px}
+button,input,textarea,select{font:inherit;color:inherit;min-width:0}
+button{border:0;background:transparent;padding:10px;min-height:44px;font-weight:600;cursor:pointer;border-radius:16px;display:inline-flex;align-items:center;justify-content:center;gap:7px}
+button:active{opacity:.64}button:disabled{opacity:.42}
+h1,h2,p{margin:0}h1{font:normal 36px/1.15 Georgia,serif;letter-spacing:-1px;margin:17px 0}
+h2{font-size:19px;letter-spacing:-.4px;margin:24px 0 12px}
+p,small{color:var(--dim);font-size:14px}small{display:block}
+svg{width:23px;height:23px;flex-shrink:0;vertical-align:middle}
+header,.row,.between,.entry{display:flex;align-items:center;gap:10px}
+header,.between{justify-content:space-between}
+header strong{font-size:20px;letter-spacing:-.7px;display:flex;align-items:center;gap:8px}
+header strong svg{width:34px;height:34px}
+.round{background:white;border:1px solid var(--line);border-radius:50%;width:44px;padding:0}
+.primary,.soft,.warm,.danger{width:100%;margin-top:13px;padding:14px 8px}
+.primary{background:var(--green);color:white}.soft{background:var(--mint)}.warm{background:var(--peach);color:#773916}.danger{color:#a63b24}
+.hero{background:#154f44;color:white;padding:19px;border-radius:26px;margin:21px 0 6px;position:relative;overflow:hidden}
+.hero h1{margin:5px 0 17px;font-size:35px}
+.hero small{color:#d6e8d8}.hero>svg{position:absolute;right:4px;top:3px;width:112px;height:97px}
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.week button{flex-direction:column;gap:3px;font-size:15px;padding:7px 0;border-radius:18px}
+.week span{font-size:12px;font-weight:400}.week .active{background:#daefb6;color:var(--ink)}
+.week i{height:5px;width:5px;border-radius:50%}.dot{background:currentColor}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:13px 0}
+.actions button{flex-direction:column;align-items:flex-start;padding:15px 13px;margin:0;font-size:16px;gap:17px}
+.actions .between{width:100%}.actions svg:first-child{width:28px;height:28px}
+.card,.entry{background:white;border:1px solid var(--line);border-radius:21px;margin:10px 0;padding:16px}
+.entry{width:100%;text-align:left;justify-content:start;padding:12px;gap:12px}
+.entry img,.badge{width:54px;height:54px;object-fit:cover;border-radius:15px;flex-shrink:0}
+.badge{display:grid;place-items:center;background:var(--mint)}.badge.s{background:var(--peach)}
+.grow{flex:1;min-width:0}
+.entry small{font-weight:400}.entry b{font-size:16px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.empty{text-align:center;padding:25px 14px}.empty svg{width:46px;height:46px;margin-bottom:9px}
+.empty p{margin:6px auto;max-width:275px}
+nav{position:fixed;bottom:0;background:white;max-width:640px;width:100%;display:flex;justify-content:space-around;border-top:1px solid var(--line);padding:7px 0}
+nav button{font-size:12px;flex-direction:column;gap:4px;color:var(--dim);padding:8px 17px}
+nav .active,.chip.active{background:var(--mint);color:var(--ink)}
+label{display:block;font-weight:600;margin:17px 0 6px;font-size:15px}
+input,select,textarea{width:100%;padding:13px;border:1px solid #cdd7cb;background:white;border-radius:14px;display:block;margin:6px 0 9px}
+input[type=range]{accent-color:var(--green);padding:5px 0}
+textarea{resize:vertical;min-height:94px}
+.photo{width:100%;border-radius:20px;display:block;margin:12px 0}
+.chip{background:white;border:1px solid var(--line);margin:3px 4px 3px 0;font-size:14px}
+aside{position:fixed;bottom:94px;left:6%;right:6%;margin:auto;width:fit-content;max-width:88%;background:#213d36;color:white;border-radius:16px;padding:13px 18px;font-size:14px;box-shadow:0 6px 30px #0002}
+aside:empty,nav:empty{display:none}
+aside{pointer-events:none}
+.hero h1{font-size:clamp(25px,8vw,35px)}
+.entry img{margin:0}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.45 system-ui;max-height:34vh;overflow:auto}
+details{margin-top:15px}summary{cursor:pointer;font-weight:600}progress{width:100%;accent-color:var(--green);height:12px}
+@media(max-width:365px){.hero>svg{width:79px}.hero h1{font-size:29px}.actions button{font-size:14px;padding:12px 9px}main{padding-inline:13px}nav button{padding-inline:9px}}
+
